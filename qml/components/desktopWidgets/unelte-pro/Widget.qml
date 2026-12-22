@@ -1,6 +1,8 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Lithic
+import Ryoku.Ui.Singletons
 import shell.services as Ryoku
 import shell.barkit as Style
 
@@ -24,14 +26,39 @@ Item {
 
     readonly property real s: root.scaleCfg > 0 ? root.scaleCfg : 1
     readonly property bool compact: root.sizeCfg === "compact"
-    readonly property string ownerId: "widget-unelte-pro-" + (root.screen && root.screen.name ? root.screen.name : "main")
+    readonly property string ownerId: "unelte-pro-" + Qt.application.arguments.length + "-" + Math.random().toString(36).substring(2, 10)
     readonly property bool statsWanted: root.visible
+
+    property string gpuCmd: ""
+    property string aiCmd: ""
+    readonly property bool hasGpuTool: root.gpuCmd !== ""
+    readonly property bool hasAiTool: root.aiCmd !== ""
+
+    Process {
+        id: toolProbe
+        command: [
+            "bash", "-c",
+            "gpu=''; command -v ryoku-amd >/dev/null 2>&1 && gpu=ryoku-amd || { command -v lact >/dev/null 2>&1 && gpu=lact; }; " +
+            "ai=''; command -v ryoku-cuda >/dev/null 2>&1 && ai=ryoku-cuda || { command -v omarchy-local-ai >/dev/null 2>&1 && ai=omarchy-local-ai; }; " +
+            "printf '%s|%s' \"$gpu\" \"$ai\""
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const parts = String(this.text || "").trim().split("|");
+                if (parts.length >= 2) {
+                    root.gpuCmd = parts[0] || "";
+                    root.aiCmd = parts[1] || "";
+                }
+            }
+        }
+    }
 
     onStatsWantedChanged: {
         Ryoku.StatsFeed.setActive(root.ownerId, root.statsWanted);
     }
     Component.onCompleted: {
         Ryoku.StatsFeed.setActive(root.ownerId, root.statsWanted);
+        toolProbe.running = true;
     }
     Component.onDestruction: {
         Ryoku.StatsFeed.setActive(root.ownerId, false);
@@ -238,23 +265,25 @@ Item {
                 }
             }
 
-            // Butoane lansare unelte (doar în modul extins)
+            // Butoane lansare unelte (vizibile doar în modul extins și dacă uneltele există pe sistem)
             Row {
-                visible: !root.compact
+                visible: !root.compact && (root.hasGpuTool || root.hasAiTool)
                 width: parent.width
                 spacing: LithicTokens.space.s2
 
                 QuickTile {
-                    width: (parent.width - LithicTokens.space.s2) / 2
-                    titleText: "Setări GPU (LACT / AMD)"
+                    visible: root.hasGpuTool
+                    width: (root.hasGpuTool && root.hasAiTool) ? (parent.width - LithicTokens.space.s2) / 2 : parent.width
+                    titleText: "Setări GPU (" + (root.gpuCmd === "lact" ? "LACT" : "AMD") + ")"
                     activeState: false
-                    onClicked: Quickshell.execDetached(["ryoku-open", "ryoku-amd"])
+                    onClicked: Spawn.run(["ryoku-open", root.gpuCmd])
                 }
                 QuickTile {
-                    width: (parent.width - LithicTokens.space.s2) / 2
-                    titleText: "Agent RyokuCode"
+                    visible: root.hasAiTool
+                    width: (root.hasGpuTool && root.hasAiTool) ? (parent.width - LithicTokens.space.s2) / 2 : parent.width
+                    titleText: root.aiCmd === "ryoku-cuda" ? "Monitor AI CUDA" : "AI Local"
                     activeState: false
-                    onClicked: Quickshell.execDetached(["ryoku-open", "ryokucode"])
+                    onClicked: Spawn.run(["ryoku-open", root.aiCmd])
                 }
             }
         }

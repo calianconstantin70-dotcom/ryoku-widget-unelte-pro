@@ -21,7 +21,7 @@ screenshots = [
 ]
 
 [access]
-commands = "La apăsare pe butoanele dedicate, poate deschide uneltele instalate ale utilizatorului (ryoku-amd, ryokucode) prin ryoku-open; metricile hardware se citesc nativ prin Ryoku Sysinfo și StatsFeed."
+commands = "Detectează la pornire uneltele instalate (ryoku-amd/lact, ryoku-cuda/omarchy-local-ai) și le lansează doar dacă există, prin Spawn și ryoku-open; metricile hardware se citesc nativ prin Ryoku Sysinfo și StatsFeed."
 
 [shell]
 componentsOnly = true
